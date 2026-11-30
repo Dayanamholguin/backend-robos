@@ -123,6 +123,34 @@ public class ReportesController : ControllerBase
     }
 
     /// <summary>
+    /// Revisa si el reporte está listo para enviarse, sin enviarlo.
+    /// </summary>
+    /// <remarks>
+    /// Devuelve la lista de datos que faltan. Si la lista está vacía, el reporte se puede enviar.
+    /// </remarks>
+    /// <response code="200">Revisión hecha. Indica si se puede enviar y qué falta.</response>
+    /// <response code="404">El reporte no existe o pertenece a otra cuenta.</response>
+    [HttpGet("{id:guid}/revisar-envio")]
+    [EnableRateLimiting(NombresPoliticasLimiteTasa.LecturaReportes)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RevisarEnvio(Guid id, CancellationToken ct)
+    {
+        if (ObtenerUsuario() is not { } usuarioId)
+        {
+            return Problema(StatusCodes.Status401Unauthorized, "No autorizado", "El token no identifica una cuenta válida.");
+        }
+
+        var motivos = await _reportes.RevisarEnvioAsync(usuarioId, id, ct);
+        if (motivos is null)
+        {
+            return Problema(StatusCodes.Status404NotFound, "No encontrado", "El reporte no existe o no está disponible para esta cuenta.");
+        }
+
+        return Ok(new { puedeEnviar = motivos.Count == 0, motivos });
+    }
+
+    /// <summary>
     /// Envía el reporte: revisa los obligatorios, calcula el ICR y lo deja inmutable.
     /// </summary>
     /// <remarks>
@@ -155,7 +183,7 @@ public class ReportesController : ControllerBase
     {
         TipoResultadoReporte.Exito when resultado.Datos is not null => Ok(resultado.Datos),
         TipoResultadoReporte.Exito => NoContent(),
-        TipoResultadoReporte.Invalido => Problema(StatusCodes.Status400BadRequest, "Datos no válidos", string.Join(" ", resultado.Mensajes)),
+        TipoResultadoReporte.Invalido => Problema(StatusCodes.Status400BadRequest, "Datos no válidos", string.Join("\n", resultado.Mensajes)),
         TipoResultadoReporte.Conflicto => Problema(StatusCodes.Status409Conflict, "Conflicto", string.Join(" ", resultado.Mensajes)),
         _ => Problema(StatusCodes.Status404NotFound, "No encontrado", "El reporte no existe o no está disponible para esta cuenta."),
     };

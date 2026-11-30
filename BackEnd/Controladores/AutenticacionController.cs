@@ -171,6 +171,28 @@ public class AutenticacionController : ControllerBase
     }
 
     /// <summary>
+    /// Guarda la preferencia de tema (modo oscuro) de la cuenta. Así se conserva al volver a ingresar.
+    /// </summary>
+    /// <response code="200">Preferencia guardada.</response>
+    /// <response code="401">Falta el token o no es válido.</response>
+    [Authorize]
+    [HttpPut("perfil/modo-oscuro")]
+    [ProducesResponseType(typeof(PerfilUsuarioDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ActualizarModoOscuro([FromBody] PreferenciasPerfilDto datos)
+    {
+        if (!TryObtenerIdCuenta(out var idCuenta))
+        {
+            return Problema(StatusCodes.Status401Unauthorized, "No autorizado", "El token no identifica una cuenta válida.");
+        }
+
+        var resultado = await _perfil.ActualizarModoOscuroAsync(idCuenta, datos.ModoOscuro);
+        return resultado.Estado == EstadoResultadoAuth.Exitoso
+            ? Ok(resultado.Datos)
+            : Responder(resultado);
+    }
+
+    /// <summary>
     /// Cambia la contraseña del ciudadano con sesión activa, verificando la contraseña actual.
     /// </summary>
     /// <remarks>

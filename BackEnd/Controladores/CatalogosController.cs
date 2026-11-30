@@ -1,4 +1,4 @@
-﻿using AppRobos.Backend.Catalogos;
+using AppRobos.Backend.Catalogos;
 using AppRobos.Backend.Territorio;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +24,11 @@ public class CatalogosController : ControllerBase
     /// <summary>
     /// Municipios del área metropolitana que el ciudadano puede elegir.
     /// </summary>
+    [HttpGet("barrios")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> BarriosValle([FromQuery] string? busqueda, CancellationToken ct) =>
+        Ok(await _territorio.BarriosValleAsync(busqueda, ct));
+
     [HttpGet("municipios")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Municipios(CancellationToken ct) => Ok(await _territorio.MunicipiosAsync(ct));

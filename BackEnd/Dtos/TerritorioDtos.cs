@@ -25,3 +25,16 @@ public class UbicacionTerritorialRespuestaDto
     public string? BarrioNombre { get; set; }
     public string? Aviso { get; set; }
 }
+
+// Barrio o sector de cualquier municipio del Valle de Aburrá, con su municipio.
+public class BarrioValleRespuestaDto
+{
+    public int Id { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+    public string MunicipioCodigo { get; set; } = string.Empty;
+    public string MunicipioNombre { get; set; } = string.Empty;
+
+    // Punto interior del barrio, para centrar el mapa en él
+    public double? Latitud { get; set; }
+    public double? Longitud { get; set; }
+}

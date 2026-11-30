@@ -95,8 +95,12 @@ public record PerfilUsuarioDto(
     DateOnly FechaNacimiento,
     string SexoCodigo,
     string Estado,
-    IReadOnlyList<string> Roles
+    IReadOnlyList<string> Roles,
+    bool ModoOscuro
 );
+
+// Preferencia de tema que la app guarda en la cuenta.
+public record PreferenciasPerfilDto(bool ModoOscuro);
 
 // Respuesta del login: token JWT, fecha de expiración y perfil del ciudadano.
 public record RespuestaLoginDto(

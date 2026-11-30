@@ -84,7 +84,7 @@ public static class DefinicionesCatalogos
         ["TipoUbicacion"] =
         [
             new("GPS_ACTUAL", "GPS actual"),
-            new("PUNTO_MAPA", "Seleccionar punto en mapa"),
+            new("PUNTO_MAPA", "Punto en mapa"),
             new("UBICACION_APROXIMADA", "Ubicación aproximada"),
             new("UBICACION_PREVIA", "Ubicación ingresada previamente"),
         ],

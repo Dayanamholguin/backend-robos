@@ -36,6 +36,11 @@ public static class MapeadorRespuestaReporte
         IcrClasificacion = r.IcrClasificacion,
         FechaVencimientoBorrador = r.FechaVencimientoBorrador,
         FechaEnvio = r.FechaEnvio,
+        Latitud = r.Latitud,
+        Longitud = r.Longitud,
+        BarrioId = r.BarrioId,
+        TipoUbicacion = r.TipoUbicacion,
+        PasoBorrador = r.PasoBorrador,
     };
 
     private static ReporteEntradaDto ADatos(Reporte r) => new()
@@ -57,6 +62,7 @@ public static class MapeadorRespuestaReporte
         Longitud = r.Longitud,
         TipoLugar = r.TipoLugar,
         EntornoLugar = r.EntornoLugar,
+        PasoBorrador = r.PasoBorrador,
         CaracteristicasSector = r.CaracteristicasSector.Select(c => c.Codigo).ToList(),
         TipoIncidente = r.TipoIncidente,
         CategoriaPrincipal = r.CategoriaPrincipal,
@@ -111,6 +117,8 @@ public static class MapeadorRespuestaReporte
             NombreCompleto = r.DatosPersonales.NombreCompleto,
             Correo = r.DatosPersonales.Correo,
             Celular = r.DatosPersonales.Celular,
+            // La cédula no se devuelve; solo se indica que ya está guardada
+            CedulaRegistrada = !string.IsNullOrEmpty(r.DatosPersonales.CedulaCifrada),
         },
     };
 

@@ -111,6 +111,5 @@ Todos requieren el encabezado `Authorization: Bearer <token>`, salvo el registro
 
 - Calcular municipio y barrio desde las coordenadas al guardar el reporte. Hoy la app los envía y la API los valida.
 - Cargar los barrios de Girardota. Mientras no estén, el endpoint de ubicación devuelve el punto sin barrio.
-- Definir el puntaje del tiempo para la franja horaria aproximada y el momento desconocido en el ICR.
 - Definir cómo se eliminan las cuentas con reportes enviados.
 - Definir el despliegue.

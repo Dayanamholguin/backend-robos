@@ -57,7 +57,7 @@ public static class ValidadorEnvioReporte
         if (r.UsoArma is null) errores.Add("Falta indicar si se usó un arma.");
         if (r.UsoArma == "SI" && r.TipoArma is null) errores.Add("Falta el tipo de arma.");
         if (r.IngresoInmueble is null) errores.Add("Falta indicar si hubo ingreso a un inmueble.");
-        if (r.AccesosForzados.Count == 0) errores.Add("Falta indicar si se forzó algún acceso.");
+        if (MapeadorReporte.IngresoConfirmado(r.IngresoInmueble) && r.AccesosForzados.Count == 0) errores.Add("Falta indicar si se forzó algún acceso.");
         if (r.SeguimientoPrevio is null) errores.Add("Falta indicar si la víctima fue seguida.");
         if (r.DistraccionPrevia is null) errores.Add("Falta indicar si hubo distracción previa.");
         if (r.UsoVehiculo is null) errores.Add("Falta indicar si se usó un vehículo.");
@@ -132,8 +132,9 @@ public static class ValidadorEnvioReporte
     private static void ValidarSeccionF(Reporte r, List<string> errores)
     {
         if (r.LesionesFisicas is null) errores.Add("Falta indicar si hubo lesiones físicas.");
-        if (r.GravedadPercibida is null) errores.Add("Falta la gravedad percibida.");
-        if (r.AtencionMedica is null) errores.Add("Falta indicar si requirió atención médica.");
+        // La gravedad y la atención médica solo se preguntan si hubo lesiones (Sí)
+        if (r.LesionesFisicas == "SI" && r.GravedadPercibida is null) errores.Add("Falta la gravedad percibida.");
+        if (r.LesionesFisicas == "SI" && r.AtencionMedica is null) errores.Add("Falta indicar si requirió atención médica.");
         if (r.OtrasPersonasAfectadas is null) errores.Add("Falta indicar si hubo otras personas afectadas.");
         if (r.AfectacionMovilidad is null) errores.Add("Falta indicar si se afectó la movilidad.");
         if (r.DanosMateriales is null) errores.Add("Falta indicar si hubo daños materiales.");

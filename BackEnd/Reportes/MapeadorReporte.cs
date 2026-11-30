@@ -6,6 +6,11 @@ namespace AppRobos.Backend.Reportes;
 // Al guardar, borra los campos que no aplican según las respuestas anteriores.
 public static class MapeadorReporte
 {
+
+    // TRUE si la respuesta de "¿Hubo ingreso a un inmueble?" es Sí (con o sin autorización).
+    // Solo entonces se preguntan y se guardan los accesos forzados.
+    public static bool IngresoConfirmado(string? ingreso) =>
+        ingreso is "SIN_AUTORIZACION" or "CON_AUTORIZACION_INICIAL";
     // Categorías que tienen datos propios en una tabla hija.
     private static readonly string[] CategoriasVehiculo = ["AUTOMOVIL", "MOTOCICLETA", "BICICLETA"];
 
@@ -47,7 +52,8 @@ public static class MapeadorReporte
 
     private static void AplicarSeccionA(ReporteEntradaDto dto, Reporte reporte)
     {
-        reporte.FechaIncidente = dto.FechaIncidente;
+        // La fecha se fija con el primer guardado: en un borrador ya no se cambia
+        reporte.FechaIncidente ??= dto.FechaIncidente;
         reporte.PrecisionTemporal = dto.PrecisionTemporal;
 
         // La hora solo existe cuando es exacta; la franja se calcula, salvo que la precisión sea franja aproximada
@@ -72,6 +78,12 @@ public static class MapeadorReporte
         reporte.Longitud = dto.Longitud;
         reporte.TipoLugar = dto.TipoLugar;
         reporte.EntornoLugar = dto.EntornoLugar;
+
+        // El paso solo sube: si el ciudadano vuelve a una sección anterior, no se pierde el avance
+        if (dto.PasoBorrador is int paso)
+        {
+            reporte.PasoBorrador = Math.Max(reporte.PasoBorrador ?? 1, Math.Clamp(paso, 1, 8));
+        }
 
         reporte.CaracteristicasSector = (dto.CaracteristicasSector ?? [])
             .Distinct()
@@ -100,7 +112,11 @@ public static class MapeadorReporte
         reporte.MedioAproximacion = dto.MedioAproximacion;
         reporte.MomentoIntervencion = dto.MomentoIntervencion;
 
-        reporte.AccesosForzados = (dto.AccesosForzados ?? [])
+        // Solo con ingreso confirmado (Sí) hay accesos forzados que guardar; con No, No sabe o No aplica se descartan
+        var accesos = IngresoConfirmado(dto.IngresoInmueble)
+            ? dto.AccesosForzados ?? Enumerable.Empty<string>()
+            : Enumerable.Empty<string>();
+        reporte.AccesosForzados = accesos
             .Distinct()
             .Select(codigo => new ReporteAccesoForzado { ReporteId = reporte.Id, Codigo = codigo })
             .ToList();
@@ -214,8 +230,10 @@ public static class MapeadorReporte
     private static void AplicarSeccionFG(ReporteEntradaDto dto, Reporte reporte)
     {
         reporte.LesionesFisicas = dto.LesionesFisicas;
-        reporte.GravedadPercibida = dto.GravedadPercibida;
-        reporte.AtencionMedica = dto.AtencionMedica;
+        // Sin lesiones confirmadas (Sí), la gravedad y la atención médica no aplican: no se guardan
+        var huboLesiones = dto.LesionesFisicas == "SI";
+        reporte.GravedadPercibida = huboLesiones ? dto.GravedadPercibida : null;
+        reporte.AtencionMedica = huboLesiones ? dto.AtencionMedica : null;
         reporte.OtrasPersonasAfectadas = dto.OtrasPersonasAfectadas;
         reporte.AfectacionMovilidad = dto.AfectacionMovilidad;
         reporte.DanosMateriales = dto.DanosMateriales;

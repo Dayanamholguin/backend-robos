@@ -22,6 +22,124 @@ namespace AppRobos.Backend.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AppRobos.Backend.Alertas.AlertaCiudadano", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CategoriasBien")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("DistanciaMetros")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("FechaHechos")
+                        .HasColumnType("date");
+
+                    b.Property<double>("Latitud")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("LatitudLugar")
+                        .HasColumnType("double precision");
+
+                    b.Property<bool>("Leida")
+                        .HasColumnType("boolean");
+
+                    b.Property<double>("Longitud")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("LongitudLugar")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid?>("LugarGuardadoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Mensaje")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NombreLugar")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int?>("RadioMetros")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ReporteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LugarGuardadoId");
+
+                    b.HasIndex("ReporteId", "LugarGuardadoId")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId", "FechaCreacion");
+
+                    b.ToTable("AlertasCiudadanos", (string)null);
+                });
+
+            modelBuilder.Entity("AppRobos.Backend.Lugares.LugarGuardado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AlertasActivas")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("FechaActualizacion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Latitud")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitud")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("RadioMetros")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("LugaresGuardados", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LugaresGuardados_Radio", "\"RadioMetros\" BETWEEN 100 AND 2000");
+                        });
+                });
+
             modelBuilder.Entity("AppRobos.Backend.Modelos.CatalogoOpcion", b =>
                 {
                     b.Property<int>("Id")
@@ -3158,7 +3276,7 @@ namespace AppRobos.Backend.Migraciones
                             Catalogo = "TipoUbicacion",
                             Codigo = "PUNTO_MAPA",
                             CuentaComoDato = true,
-                            Etiqueta = "Seleccionar punto en mapa",
+                            Etiqueta = "Punto en mapa",
                             Habilitado = true,
                             Orden = 2
                         },
@@ -3511,6 +3629,76 @@ namespace AppRobos.Backend.Migraciones
                             Etiqueta = "No sabe",
                             Habilitado = true,
                             Orden = 4
+                        },
+                        new
+                        {
+                            Id = 1000,
+                            Catalogo = "TipoLugar",
+                            Codigo = "PARQUEADERO",
+                            CuentaComoDato = true,
+                            Etiqueta = "Parqueadero",
+                            Habilitado = true,
+                            Orden = 15
+                        },
+                        new
+                        {
+                            Id = 1001,
+                            Catalogo = "ModalidadPercibida",
+                            Codigo = "SUSTANCIA_ESCOPOLAMINA",
+                            CuentaComoDato = true,
+                            Etiqueta = "Sustancia suministrada (escopolamina)",
+                            Habilitado = true,
+                            Orden = 12
+                        },
+                        new
+                        {
+                            Id = 1002,
+                            Catalogo = "CantidadResponsables",
+                            Codigo = "NO_RECUERDA",
+                            CuentaComoDato = false,
+                            Etiqueta = "No recuerdo",
+                            Habilitado = true,
+                            Orden = 6
+                        },
+                        new
+                        {
+                            Id = 1010,
+                            Catalogo = "CategoriaLugarGuardado",
+                            Codigo = "CASA",
+                            CuentaComoDato = true,
+                            Etiqueta = "Casa",
+                            Habilitado = true,
+                            Orden = 1
+                        },
+                        new
+                        {
+                            Id = 1011,
+                            Catalogo = "CategoriaLugarGuardado",
+                            Codigo = "TRABAJO",
+                            CuentaComoDato = true,
+                            Etiqueta = "Trabajo",
+                            Habilitado = true,
+                            Orden = 2
+                        },
+                        new
+                        {
+                            Id = 1012,
+                            Catalogo = "CategoriaLugarGuardado",
+                            Codigo = "UNIVERSIDAD",
+                            CuentaComoDato = true,
+                            Etiqueta = "Universidad",
+                            Habilitado = true,
+                            Orden = 3
+                        },
+                        new
+                        {
+                            Id = 1013,
+                            Catalogo = "CategoriaLugarGuardado",
+                            Codigo = "OTRO",
+                            CuentaComoDato = true,
+                            Etiqueta = "Otro",
+                            Habilitado = true,
+                            Orden = 4
                         });
                 });
 
@@ -3557,14 +3745,14 @@ namespace AppRobos.Backend.Migraciones
                             Codigo = "TIEMPO",
                             Activo = true,
                             Nombre = "Tiempo transcurrido",
-                            Peso = 30m
+                            Peso = 25m
                         },
                         new
                         {
                             Codigo = "DENUNCIA",
                             Activo = true,
                             Nombre = "Denuncia",
-                            Peso = 10m
+                            Peso = 15m
                         },
                         new
                         {
@@ -3631,6 +3819,9 @@ namespace AppRobos.Backend.Migraciones
 
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("ModoOscuro")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("NivelBloqueo")
                         .ValueGeneratedOnAdd()
@@ -3871,6 +4062,44 @@ namespace AppRobos.Backend.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("AppRobos.Backend.Notificaciones.DispositivoNotificacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("FechaActualizacion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("FechaRegistro")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Plataforma")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("SesionExpiraEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("DispositivosNotificacion", (string)null);
+                });
+
             modelBuilder.Entity("AppRobos.Backend.Reportes.Reporte", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3998,6 +4227,9 @@ namespace AppRobos.Backend.Migraciones
 
                     b.Property<string>("OtrasPersonasAfectadas")
                         .HasColumnType("text");
+
+                    b.Property<int?>("PasoBorrador")
+                        .HasColumnType("integer");
 
                     b.Property<string>("PerdidaAccesoCuentas")
                         .HasColumnType("text");
@@ -4309,6 +4541,54 @@ namespace AppRobos.Backend.Migraciones
                     b.ToTable("ReporteResponsables", (string)null);
                 });
 
+            modelBuilder.Entity("AppRobos.Backend.Riesgo.ConfiguracionSistema", b =>
+                {
+                    b.Property<string>("Clave")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Clave");
+
+                    b.ToTable("ConfiguracionSistema", (string)null);
+                });
+
+            modelBuilder.Entity("AppRobos.Backend.Riesgo.DiaFestivo", b =>
+                {
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.HasKey("Fecha");
+
+                    b.ToTable("DiasFestivos", (string)null);
+                });
+
+            modelBuilder.Entity("AppRobos.Backend.Riesgo.PesoRiesgo", b =>
+                {
+                    b.Property<string>("Factor")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Peso")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Factor");
+
+                    b.ToTable("PesosRiesgo", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PesosRiesgo_Peso", "\"Peso\" BETWEEN 0 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("AppRobos.Backend.Territorio.CoberturaMetropolitana", b =>
                 {
                     b.Property<int>("Id")
@@ -4439,6 +4719,27 @@ namespace AppRobos.Backend.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("AppRobos.Backend.Ubicacion.UbicacionCiudadano", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("FechaActualizacion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Latitud")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitud")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("UsuarioId");
+
+                    b.HasIndex("FechaActualizacion");
+
+                    b.ToTable("UbicacionesCiudadanos", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
@@ -4542,12 +4843,50 @@ namespace AppRobos.Backend.Migraciones
                     b.ToTable("CuentasUsuarioTokens", (string)null);
                 });
 
+            modelBuilder.Entity("AppRobos.Backend.Alertas.AlertaCiudadano", b =>
+                {
+                    b.HasOne("AppRobos.Backend.Lugares.LugarGuardado", null)
+                        .WithMany()
+                        .HasForeignKey("LugarGuardadoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AppRobos.Backend.Reportes.Reporte", null)
+                        .WithMany()
+                        .HasForeignKey("ReporteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AppRobos.Backend.Modelos.CuentaUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AppRobos.Backend.Lugares.LugarGuardado", b =>
+                {
+                    b.HasOne("AppRobos.Backend.Modelos.CuentaUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AppRobos.Backend.Modelos.CuentaUsuario", b =>
                 {
                     b.HasOne("AppRobos.Backend.Modelos.EstadoCuenta", null)
                         .WithMany()
                         .HasForeignKey("EstadoCodigo")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AppRobos.Backend.Notificaciones.DispositivoNotificacion", b =>
+                {
+                    b.HasOne("AppRobos.Backend.Modelos.CuentaUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -4707,6 +5046,15 @@ namespace AppRobos.Backend.Migraciones
                     b.Navigation("Comuna");
 
                     b.Navigation("Municipio");
+                });
+
+            modelBuilder.Entity("AppRobos.Backend.Ubicacion.UbicacionCiudadano", b =>
+                {
+                    b.HasOne("AppRobos.Backend.Modelos.CuentaUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

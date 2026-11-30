@@ -1,10 +1,13 @@
-﻿using Npgsql;
+using Npgsql;
 using System.Text;
+using AppRobos.Backend.Alertas;
 using AppRobos.Backend.Configuracion;
 using AppRobos.Backend.Catalogos;
+using AppRobos.Backend.Lugares;
 using AppRobos.Backend.Datos;
 using AppRobos.Backend.Errores;
 using AppRobos.Backend.Modelos;
+using AppRobos.Backend.Notificaciones;
 using AppRobos.Backend.Reportes;
 using AppRobos.Backend.Seguridad;
 using AppRobos.Backend.Servicios;
@@ -28,6 +31,25 @@ builder.Services.AddOptions<ReglasBloqueo>()
     .Bind(builder.Configuration.GetSection(ReglasBloqueo.NombreSeccion))
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
+// Firebase (notificaciones). Si la ruta de la cuenta de servicio no está configurada, solo se avisa en el log.
+builder.Services.Configure<ConfiguracionFirebase>(
+    builder.Configuration.GetSection(ConfiguracionFirebase.NombreSeccion));
+builder.Services.AddSingleton<ServicioNotificaciones>();
+builder.Services.AddScoped<ServicioDispositivos>();
+
+// Alertas: los reportes enviados pasan por la cola y un trabajo en segundo plano genera las alertas
+builder.Services.AddSingleton<ColaAlertas>();
+builder.Services.AddScoped<ServicioAlertas>();
+builder.Services.AddScoped<AppRobos.Backend.Ubicacion.ServicioUbicacion>();
+builder.Services.AddScoped<AppRobos.Backend.Riesgo.ServicioRiesgo>();
+builder.Services.AddHttpClient<AppRobos.Backend.Riesgo.SincronizacionFestivos>();
+builder.Services.AddHostedService<AppRobos.Backend.Riesgo.TrabajoFestivos>();
+builder.Services.AddHostedService<TrabajoAlertas>();
+
+// Mapa de robos: consultas por área y categoría, guardadas 30 minutos y invalidadas al enviar un reporte
+builder.Services.AddSingleton<AppRobos.Backend.Mapa.VersionMapaRobos>();
+builder.Services.AddScoped<AppRobos.Backend.Mapa.ServicioMapaRobos>();
 
 // Base de datos PostgreSQL con soporte geoespacial: el origen de datos de Npgsql
 // usa NetTopologySuite para leer y escribir geometrías de PostGIS
@@ -72,8 +94,10 @@ builder.Services.AddScoped<ServicioPerfil>();
 // Reportes ciudadanos: listas del formulario, territorio, validación y casos de uso
 builder.Services.AddScoped<ServicioOpcionesFormulario>();
 builder.Services.AddScoped<ServicioTerritorio>();
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ValidadorGuardadoReporte>();
 builder.Services.AddScoped<ServicioReportes>();
+builder.Services.AddScoped<ServicioLugares>();
 builder.Services.AddDataProtection();
 builder.Services.AddHostedService<BorradoresVencidosService>();
 

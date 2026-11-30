@@ -18,28 +18,28 @@ public class CalculadoraIcrPruebas
         IReadOnlyList<CampoCompletitud>? campos = null,
         FuenteUbicacion fuente = FuenteUbicacion.Gps,
         TimeSpan? tiempo = null,
-        bool horaExacta = true,
+        PrecisionTiempo precision = PrecisionTiempo.HoraExacta,
         EstadoDenuncia denuncia = EstadoDenuncia.Si,
         bool radicado = false,
         bool consistencia = true) =>
-        new(campos ?? CamposCompletos(), true, fuente, tiempo ?? TimeSpan.FromHours(2), horaExacta, denuncia, radicado, consistencia);
+        new(campos ?? CamposCompletos(), true, fuente, tiempo ?? TimeSpan.FromHours(2), precision, denuncia, radicado, consistencia);
 
     [Fact]
     public void EjemploDelDocumentoDaOchentaYTresYAlta()
     {
-        // Ejemplo del RF-074: completitud 25, ubicación manual 18, tiempo 30, denuncia 5 (no), radicado 0, consistencia 5
+        // Ejemplo del RF-074 con los pesos nuevos: completitud 25, ubicación manual 18, tiempo 25, denuncia 7.5 (no), radicado 0, consistencia 5
         var campos = new List<CampoCompletitud> { new("R1", true, true), new("S1", false, true) };
-        var entrada = EntradaBase(campos, FuenteUbicacion.Manual, TimeSpan.FromHours(10), true, EstadoDenuncia.No, false, true);
+        var entrada = EntradaBase(campos, FuenteUbicacion.Manual, TimeSpan.FromHours(10), PrecisionTiempo.HoraExacta, EstadoDenuncia.No, false, true);
 
         var resultado = CalculadoraIcr.Calcular(entrada);
 
         Assert.Equal(25, resultado.Puntajes[CalculadoraIcr.Completitud]);
         Assert.Equal(18, resultado.Puntajes[CalculadoraIcr.Ubicacion]);
-        Assert.Equal(30, resultado.Puntajes[CalculadoraIcr.Tiempo]);
-        Assert.Equal(5, resultado.Puntajes[CalculadoraIcr.Denuncia]);
+        Assert.Equal(25, resultado.Puntajes[CalculadoraIcr.Tiempo]);
+        Assert.Equal(7.5m, resultado.Puntajes[CalculadoraIcr.Denuncia]);
         Assert.Equal(0, resultado.Puntajes[CalculadoraIcr.Radicado]);
         Assert.Equal(5, resultado.Puntajes[CalculadoraIcr.Consistencia]);
-        Assert.Equal(83, resultado.Total);
+        Assert.Equal(80.5m, resultado.Total);
         Assert.Equal(NivelIcr.Alta, resultado.Nivel);
     }
 
@@ -92,11 +92,23 @@ public class CalculadoraIcrPruebas
     }
 
     [Fact]
-    public void TiempoSinHoraExactaPuntuaCeroPorAhora()
+    public void FranjaAproximadaPuntuaCincoDeLosVeinticinco()
     {
-        var entrada = EntradaBase(tiempo: TimeSpan.FromHours(1), horaExacta: false);
+        var entrada = EntradaBase(tiempo: TimeSpan.FromHours(1), precision: PrecisionTiempo.FranjaAproximada);
 
-        Assert.Equal(0, CalculadoraIcr.PuntosTiempo(entrada));
+        var resultado = CalculadoraIcr.Calcular(entrada);
+
+        Assert.Equal(5m, resultado.Puntajes[CalculadoraIcr.Tiempo]);
+    }
+
+    [Fact]
+    public void MomentoDesconocidoPuntuaDosDeLosVeinticinco()
+    {
+        var entrada = EntradaBase(tiempo: TimeSpan.FromHours(1), precision: PrecisionTiempo.MomentoDesconocido);
+
+        var resultado = CalculadoraIcr.Calcular(entrada);
+
+        Assert.Equal(2m, resultado.Puntajes[CalculadoraIcr.Tiempo]);
     }
 
     [Theory]

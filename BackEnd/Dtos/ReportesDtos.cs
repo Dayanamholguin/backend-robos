@@ -26,6 +26,9 @@ public class ReporteEntradaDto
     public string? EntornoLugar { get; set; }
     public List<string>? CaracteristicasSector { get; set; }
 
+    // Paso del formulario en el que quedó el borrador (1 a 8). Solo sube, nunca baja.
+    public int? PasoBorrador { get; set; }
+
     // Sección B: tipo y estado del incidente
     public string? TipoIncidente { get; set; }
     public string? CategoriaPrincipal { get; set; }
@@ -145,6 +148,9 @@ public class DatosPersonalesEntradaDto
     // La cédula solo se recibe; si no hay valor no se escribe en la respuesta
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Cedula { get; set; }
+
+    // Solo en la respuesta: indica que ya hay una cédula guardada. Nunca lleva el valor.
+    public bool CedulaRegistrada { get; set; }
     public string? Correo { get; set; }
     public string? Celular { get; set; }
 }
@@ -198,4 +204,10 @@ public class ReporteResumenDto
     public string? IcrClasificacion { get; set; }
     public DateTimeOffset? FechaVencimientoBorrador { get; set; }
     public DateTimeOffset? FechaEnvio { get; set; }
+    public int? PasoBorrador { get; set; }
+    // Ubicación del hecho: sirve para listar las ubicaciones previas sin pedir cada reporte
+    public double? Latitud { get; set; }
+    public double? Longitud { get; set; }
+    public int? BarrioId { get; set; }
+    public string? TipoUbicacion { get; set; }
 }

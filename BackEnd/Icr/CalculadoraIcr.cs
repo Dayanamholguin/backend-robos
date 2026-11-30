@@ -23,8 +23,16 @@ public static class CalculadoraIcr
         [Consistencia] = 5,
     };
 
-    // Pesos de respaldo si la base no tiene un criterio. Son los valores acordados.
-    private static readonly IReadOnlyDictionary<string, decimal> PesosPorDefecto = PuntajeMaximo;
+    // Pesos de respaldo si la base no tiene un criterio. Suman 100 y coinciden con la tabla CriteriosIcr.
+    private static readonly IReadOnlyDictionary<string, decimal> PesosPorDefecto = new Dictionary<string, decimal>
+    {
+        [Completitud] = 25,
+        [Ubicacion] = 20,
+        [Tiempo] = 25,
+        [Denuncia] = 15,
+        [Radicado] = 10,
+        [Consistencia] = 5,
+    };
 
     public static ResultadoIcr Calcular(EntradaIcr entrada, IReadOnlyDictionary<string, decimal>? pesos = null)
     {
@@ -76,11 +84,25 @@ public static class CalculadoraIcr
         _ => 0,
     };
 
-    // Tiempo transcurrido entre el incidente y el envío.
-    // Solo la hora exacta puntúa; la franja aproximada y el momento desconocido valen 0.
-    public static decimal PuntosTiempo(EntradaIcr entrada)
+    // Puntos base del tiempo, sobre 30 (el peso de la base los lleva a 25).
+    // Franja aproximada: 6 base, que equivalen a 5 puntos del ICR.
+    private const decimal PuntosFranjaAproximada = 6;
+
+    // Momento desconocido: 2.4 base, que equivalen a 2 puntos del ICR.
+    private const decimal PuntosMomentoDesconocido = 2.4m;
+
+    // Tiempo transcurrido entre el incidente y el envío, según la precisión de la hora.
+    public static decimal PuntosTiempo(EntradaIcr entrada) => entrada.Precision switch
     {
-        if (entrada.TiempoTranscurrido is not { } tiempo || tiempo < TimeSpan.Zero || !entrada.TiempoEsHoraExacta)
+        PrecisionTiempo.FranjaAproximada => PuntosFranjaAproximada,
+        PrecisionTiempo.MomentoDesconocido => PuntosMomentoDesconocido,
+        _ => PuntosHoraExacta(entrada),
+    };
+
+    // Con hora exacta, el puntaje baja según las horas transcurridas desde el incidente.
+    private static decimal PuntosHoraExacta(EntradaIcr entrada)
+    {
+        if (entrada.TiempoTranscurrido is not { } tiempo || tiempo < TimeSpan.Zero)
         {
             return 0;
         }
@@ -126,6 +148,14 @@ public enum FuenteUbicacion
     Otra,
 }
 
+// Qué tan precisa es la hora del incidente: exacta, por franja o desconocida.
+public enum PrecisionTiempo
+{
+    HoraExacta,
+    FranjaAproximada,
+    MomentoDesconocido,
+}
+
 // Estado de la denuncia formal ante una autoridad.
 public enum EstadoDenuncia
 {
@@ -154,7 +184,7 @@ public sealed record EntradaIcr(
     bool FechaYUbicacionValidas,
     FuenteUbicacion Fuente,
     TimeSpan? TiempoTranscurrido,
-    bool TiempoEsHoraExacta,
+    PrecisionTiempo Precision,
     EstadoDenuncia Denuncia,
     bool TieneRadicado,
     bool ConsistenciaOk);
