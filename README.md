@@ -15,7 +15,7 @@ API de AppRobos, una aplicación ciudadana para consultar y reportar hurtos en M
 - `BackEnd/`: proyecto de la API.
 - `BackEnd.Pruebas/`: pruebas unitarias del ICR, las reglas del reporte, la autenticación y el rate limiting.
 - `BackEnd/Migraciones/`: migraciones de EF Core. Incluyen SQL para PostGIS, RLS, disparadores y funciones.
-- `Cartografia/`: GeoJSON de los límites del área metropolitana y de los barrios.
+- `Cartografia/`: GeoJSON de los límites del área metropolitana, de los barrios y de las veredas de Girardota (`Cartografia/Veredas/`).
 
 ## Requisitos
 
@@ -110,6 +110,6 @@ Todos requieren el encabezado `Authorization: Bearer <token>`, salvo el registro
 ## Pendientes
 
 - Calcular municipio y barrio desde las coordenadas al guardar el reporte. Hoy la app los envía y la API los valida.
-- Cargar los barrios de Girardota. Mientras no estén, el endpoint de ubicación devuelve el punto sin barrio.
+- Girardota se carga por veredas (`Cartografia/Veredas/Girardota.geojson`, 25 sectores), ya importadas. Si un punto cae fuera de ellas, el endpoint de ubicación devuelve el punto sin barrio.
 - Definir cómo se eliminan las cuentas con reportes enviados.
 - Definir el despliegue.

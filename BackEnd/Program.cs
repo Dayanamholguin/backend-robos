@@ -43,6 +43,7 @@ builder.Services.AddSingleton<ColaAlertas>();
 builder.Services.AddScoped<ServicioAlertas>();
 builder.Services.AddScoped<AppRobos.Backend.Ubicacion.ServicioUbicacion>();
 builder.Services.AddScoped<AppRobos.Backend.Riesgo.ServicioRiesgo>();
+builder.Services.AddScoped<AppRobos.Backend.Estadisticas.ServicioEstadisticas>();
 builder.Services.AddHttpClient<AppRobos.Backend.Riesgo.SincronizacionFestivos>();
 builder.Services.AddHostedService<AppRobos.Backend.Riesgo.TrabajoFestivos>();
 builder.Services.AddHostedService<TrabajoAlertas>();

@@ -109,6 +109,19 @@ public class ServicioRiesgo
                 .ToList());
     }
 
+    // Compara el riesgo de dos zonas para la misma fecha y hora, con la descripción de por qué una es más peligrosa
+    public async Task<ComparacionRiesgoDto> CompararAsync(
+        string nombreA, double latitudA, double longitudA,
+        string nombreB, double latitudB, double longitudB,
+        int radioMetros, DateOnly fecha, TimeOnly hora, CancellationToken ct)
+    {
+        var a = await CalcularAsync(latitudA, longitudA, radioMetros, fecha, hora, ct);
+        var b = await CalcularAsync(latitudB, longitudB, radioMetros, fecha, hora, ct);
+        var (descripcion, razones) = TextoComparacion.Generar(nombreA, a, nombreB, b, a.Hora);
+        return new ComparacionRiesgoDto(
+            nombreA, nombreB, a.Hora, a, b, descripcion, razones, TextoComparacion.Filas(a, b));
+    }
+
     // Lee un parámetro numérico de ConfiguracionSistema; si falta o no es válido, usa el valor por defecto
     private async Task<int> LeerEnteroAsync(string clave, int porDefecto, CancellationToken ct)
     {
