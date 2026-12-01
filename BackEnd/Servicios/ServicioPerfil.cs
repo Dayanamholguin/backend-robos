@@ -74,6 +74,28 @@ public class ServicioPerfil
         return ResultadoAuth<PerfilUsuarioDto>.Exito(ServicioAutenticacion.MapearPerfil(cuenta, roles));
     }
 
+    // Guarda la preferencia de tema (modo oscuro) de la cuenta indicada.
+    public async Task<ResultadoAuth<PerfilUsuarioDto>> ActualizarModoOscuroAsync(Guid idCuenta, bool modoOscuro)
+    {
+        var cuenta = await _usuarios.FindByIdAsync(idCuenta.ToString());
+        if (cuenta is null)
+        {
+            return SesionNoValida();
+        }
+
+        cuenta.ModoOscuro = modoOscuro;
+        cuenta.FechaActualizacion = _reloj.GetUtcNow();
+
+        var resultado = await _usuarios.UpdateAsync(cuenta);
+        if (!resultado.Succeeded)
+        {
+            return ResultadoAuth<PerfilUsuarioDto>.Invalido(TraductorErroresIdentity.Traducir(resultado.Errors));
+        }
+
+        var roles = await _usuarios.GetRolesAsync(cuenta);
+        return ResultadoAuth<PerfilUsuarioDto>.Exito(ServicioAutenticacion.MapearPerfil(cuenta, roles));
+    }
+
     // Cambia la contraseña verificando la actual. Un intento con contraseña actual incorrecta cuenta
     // para el bloqueo escalonado, igual que en el login, para que no sirva para adivinar contraseñas.
     public async Task<ResultadoAuth<PerfilUsuarioDto>> CambiarContrasenaAsync(Guid idCuenta, CambiarContrasenaDto datos)

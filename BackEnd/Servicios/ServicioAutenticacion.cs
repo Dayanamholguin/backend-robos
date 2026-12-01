@@ -212,5 +212,6 @@ public class ServicioAutenticacion
             cuenta.FechaNacimiento,
             cuenta.SexoCodigo,
             cuenta.EstadoCodigo,
-            roles.ToList());
+            roles.ToList(),
+            cuenta.ModoOscuro);
 }

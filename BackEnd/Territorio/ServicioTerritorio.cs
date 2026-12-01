@@ -1,6 +1,7 @@
 using AppRobos.Backend.Datos;
 using AppRobos.Backend.Dtos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace AppRobos.Backend.Territorio;
 
@@ -9,10 +10,15 @@ namespace AppRobos.Backend.Territorio;
 public class ServicioTerritorio
 {
     private readonly ContextoAplicacion _contexto;
+    private readonly IMemoryCache _cache;
 
-    public ServicioTerritorio(ContextoAplicacion contexto)
+    // Tiempo que una ubicación ya consultada se guarda en memoria. Los límites de barrios casi no cambian.
+    private static readonly TimeSpan DuracionCache = TimeSpan.FromHours(6);
+
+    public ServicioTerritorio(ContextoAplicacion contexto, IMemoryCache cache)
     {
         _contexto = contexto;
+        _cache = cache;
     }
 
     // TRUE si la ubicación está dentro del área metropolitana (función fn_validar_cobertura).
@@ -34,7 +40,23 @@ public class ServicioTerritorio
         _contexto.TerritorioBarrios.AnyAsync(b => b.Id == barrioId && b.MunicipioCodigo == municipioCodigo, ct);
 
     // Municipio y barrio del punto del mapa. Devuelve null si el punto está fuera del área metropolitana.
+    // Usa la caché en memoria: un punto ya consultado no vuelve a la base de datos durante DuracionCache.
+    // La clave redondea a 4 decimales (unos 11 metros), así que un GPS que tiembla un poco sigue usando la misma respuesta.
     public async Task<UbicacionTerritorialRespuestaDto?> UbicarAsync(double latitud, double longitud, CancellationToken ct)
+    {
+        var clave = $"ubicacion:{Math.Round(latitud, 4):F4}:{Math.Round(longitud, 4):F4}";
+        if (_cache.TryGetValue(clave, out UbicacionTerritorialRespuestaDto? enCache))
+        {
+            return enCache;
+        }
+
+        var respuesta = await UbicarEnBaseAsync(latitud, longitud, ct);
+        _cache.Set(clave, respuesta, DuracionCache);
+        return respuesta;
+    }
+
+    // Consulta la base de datos: cobertura, barrio y municipio del punto.
+    private async Task<UbicacionTerritorialRespuestaDto?> UbicarEnBaseAsync(double latitud, double longitud, CancellationToken ct)
     {
         if (!await UbicacionEnCoberturaAsync(latitud, longitud, ct))
         {
@@ -81,6 +103,57 @@ public class ServicioTerritorio
         public string MunicipioNombre { get; set; } = string.Empty;
     }
 
+    // Barrios de todos los municipios del Valle de Aburrá. El texto de búsqueda filtra con ILIKE parametrizado.
+    public async Task<IReadOnlyList<BarrioValleRespuestaDto>> BarriosValleAsync(string? busqueda, CancellationToken ct)
+    {
+        var consulta = _contexto.TerritorioBarrios.AsNoTracking().Include(b => b.Municipio).AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var patron = $"%{busqueda.Trim()}%";
+            consulta = consulta.Where(b => EF.Functions.ILike(b.Nombre, patron));
+        }
+
+        var barrios = await consulta
+            .OrderBy(b => b.Municipio!.Nombre)
+            .ThenBy(b => b.Nombre)
+            .Select(b => new BarrioValleRespuestaDto
+            {
+                Id = b.Id,
+                Nombre = b.Nombre,
+                MunicipioCodigo = b.MunicipioCodigo,
+                MunicipioNombre = b.Municipio!.Nombre,
+            })
+            .Take(1500)
+            .ToListAsync(ct);
+
+        if (barrios.Count == 0)
+        {
+            return barrios;
+        }
+
+        // Punto interior de cada barrio, para que el mapa pueda moverse hasta él (consulta parametrizada)
+        var ids = barrios.Select(b => b.Id).ToArray();
+        var centros = await _contexto.Database.SqlQuery<CentroBarrioFila>(
+                $"SELECT \"Id\", ST_Y(ST_PointOnSurface(\"Geom\")) AS \"Latitud\", ST_X(ST_PointOnSurface(\"Geom\")) AS \"Longitud\" FROM \"TerritorioBarrios\" WHERE \"Id\" = ANY({ids})")
+            .ToListAsync(ct);
+        var porId = centros.ToDictionary(c => c.Id);
+        foreach (var barrio in barrios)
+        {
+            if (porId.TryGetValue(barrio.Id, out var centro))
+            {
+                barrio.Latitud = centro.Latitud;
+                barrio.Longitud = centro.Longitud;
+            }
+        }
+        return barrios;
+    }
+
+    // Polígono del área metropolitana en GeoJSON, para que el mapa solo permita elegir puntos dentro de él.
+    public Task<string?> CoberturaGeoJsonAsync(CancellationToken ct) =>
+        _contexto.Database.SqlQuery<string?>($"SELECT ST_AsGeoJSON(\"Geom\") AS \"Value\" FROM \"CoberturaMetropolitana\" LIMIT 1")
+            .FirstOrDefaultAsync(ct);
+
     // Municipios que el ciudadano puede elegir.
     public async Task<IReadOnlyList<OpcionCatalogoRespuestaDto>> MunicipiosAsync(CancellationToken ct)
     {
@@ -114,3 +187,6 @@ public class ServicioTerritorio
             .ToListAsync(ct);
     }
 }
+
+// Centro de un barrio, leído de la base (ST_PointOnSurface garantiza que el punto cae dentro del barrio)
+public sealed record CentroBarrioFila(int Id, double Latitud, double Longitud);

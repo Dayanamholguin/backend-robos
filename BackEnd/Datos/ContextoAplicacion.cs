@@ -1,6 +1,11 @@
+using AppRobos.Backend.Alertas;
 using AppRobos.Backend.Catalogos;
+using AppRobos.Backend.Lugares;
+using AppRobos.Backend.Notificaciones;
 using AppRobos.Backend.Modelos;
 using AppRobos.Backend.Reportes;
+using AppRobos.Backend.Riesgo;
+using AppRobos.Backend.Ubicacion;
 using AppRobos.Backend.Territorio;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -34,6 +39,23 @@ public class ContextoAplicacion : IdentityDbContext<CuentaUsuario, RolAplicacion
 
     // Reportes ciudadanos y sus secciones
     public DbSet<Reporte> Reportes => Set<Reporte>();
+
+    // Lugares guardados del ciudadano para recibir alertas
+    public DbSet<LugarGuardado> LugaresGuardados => Set<LugarGuardado>();
+
+    // Teléfonos registrados para recibir notificaciones push
+    public DbSet<DispositivoNotificacion> DispositivosNotificacion => Set<DispositivoNotificacion>();
+
+    // Alertas recibidas por los ciudadanos
+    public DbSet<AlertaCiudadano> AlertasCiudadanos => Set<AlertaCiudadano>();
+
+    // Última ubicación de cada ciudadano (expira a las 2 horas)
+    public DbSet<UbicacionCiudadano> UbicacionesCiudadanos => Set<UbicacionCiudadano>();
+
+    // Parámetros del análisis de riesgo, pesos y días festivos (los festivos se llenan desde la API pública)
+    public DbSet<ConfiguracionSistema> ConfiguracionSistema => Set<ConfiguracionSistema>();
+    public DbSet<PesoRiesgo> PesosRiesgo => Set<PesoRiesgo>();
+    public DbSet<DiaFestivo> DiasFestivos => Set<DiaFestivo>();
 
     // Criterios del ICR con su peso
     public DbSet<CriterioIcr> CriteriosIcr => Set<CriterioIcr>();
@@ -129,6 +151,77 @@ public class ContextoAplicacion : IdentityDbContext<CuentaUsuario, RolAplicacion
             e.HasOne<CuentaUsuario>().WithMany().HasForeignKey(r => r.UsuarioId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<TerritorioMunicipio>().WithMany().HasForeignKey(r => r.MunicipioCodigo).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<TerritorioBarrio>().WithMany().HasForeignKey(r => r.BarrioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Lugares guardados: el radio de alerta va de 100 m a 2 km
+        modelBuilder.Entity<LugarGuardado>(e =>
+        {
+            e.ToTable("LugaresGuardados");
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Nombre).HasMaxLength(60).IsRequired();
+            e.Property(l => l.Categoria).HasMaxLength(40).IsRequired();
+            e.HasIndex(l => l.UsuarioId);
+            e.HasOne<CuentaUsuario>().WithMany().HasForeignKey(l => l.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("CK_LugaresGuardados_Radio", "\"RadioMetros\" BETWEEN 100 AND 2000"));
+        });
+
+        // Dispositivos: un token de Firebase solo puede estar registrado una vez
+        modelBuilder.Entity<DispositivoNotificacion>(e =>
+        {
+            e.ToTable("DispositivosNotificacion");
+            e.HasKey(d => d.Id);
+            e.Property(d => d.Token).HasMaxLength(512).IsRequired();
+            e.Property(d => d.Plataforma).HasMaxLength(20).IsRequired();
+            e.HasIndex(d => d.Token).IsUnique();
+            e.HasIndex(d => d.UsuarioId);
+            e.HasOne<CuentaUsuario>().WithMany().HasForeignKey(d => d.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Alertas: una sola alerta por reporte y lugar, para no notificar dos veces lo mismo
+        modelBuilder.Entity<AlertaCiudadano>(e =>
+        {
+            e.ToTable("AlertasCiudadanos");
+            e.HasKey(a => a.Id);
+            e.Property(a => a.Titulo).HasMaxLength(120).IsRequired();
+            e.Property(a => a.Mensaje).HasMaxLength(300).IsRequired();
+            e.Property(a => a.NombreLugar).HasMaxLength(60);
+            e.HasIndex(a => new { a.UsuarioId, a.FechaCreacion });
+            e.HasIndex(a => new { a.ReporteId, a.LugarGuardadoId }).IsUnique();
+            e.HasOne<CuentaUsuario>().WithMany().HasForeignKey(a => a.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<LugarGuardado>().WithMany().HasForeignKey(a => a.LugarGuardadoId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Reporte>().WithMany().HasForeignKey(a => a.ReporteId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Ubicación actual: una fila por ciudadano, borrada en cascada con su cuenta
+        modelBuilder.Entity<UbicacionCiudadano>(e =>
+        {
+            e.ToTable("UbicacionesCiudadanos");
+            e.HasKey(u => u.UsuarioId);
+            e.HasIndex(u => u.FechaActualizacion);
+            e.HasOne<CuentaUsuario>().WithMany().HasForeignKey(u => u.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Análisis de riesgo: parámetros, pesos y festivos (tablas públicas de solo lectura para la app)
+        modelBuilder.Entity<ConfiguracionSistema>(e =>
+        {
+            e.ToTable("ConfiguracionSistema");
+            e.HasKey(c => c.Clave);
+            e.Property(c => c.Clave).HasMaxLength(100);
+            e.Property(c => c.Valor).HasMaxLength(200).IsRequired();
+        });
+
+        modelBuilder.Entity<PesoRiesgo>(e =>
+        {
+            e.ToTable("PesosRiesgo", t => t.HasCheckConstraint("CK_PesosRiesgo_Peso", "\"Peso\" BETWEEN 0 AND 100"));
+            e.HasKey(p => p.Factor);
+            e.Property(p => p.Factor).HasMaxLength(60);
+        });
+
+        modelBuilder.Entity<DiaFestivo>(e =>
+        {
+            e.ToTable("DiasFestivos");
+            e.HasKey(d => d.Fecha);
+            e.Property(d => d.Nombre).HasMaxLength(160).IsRequired();
         });
 
         modelBuilder.Entity<ReporteBien>(e =>
@@ -283,6 +376,49 @@ public class ContextoAplicacion : IdentityDbContext<CuentaUsuario, RolAplicacion
         }
         modelBuilder.Entity<CatalogoOpcion>().HasData(opcionesFormulario);
 
+        // Lugar de tipo parqueadero, agregado después de la primera versión de la lista
+        modelBuilder.Entity<CatalogoOpcion>().HasData(new CatalogoOpcion
+        {
+            Id = 1000,
+            Catalogo = "TipoLugar",
+            Codigo = "PARQUEADERO",
+            Etiqueta = "Parqueadero",
+            Orden = 15,
+            Habilitado = true,
+            CuentaComoDato = true,
+        });
+
+        // Modalidad agregada después de la primera versión de la lista (id fijo para no mover los demás)
+        modelBuilder.Entity<CatalogoOpcion>().HasData(new CatalogoOpcion
+        {
+            Id = 1001,
+            Catalogo = "ModalidadPercibida",
+            Codigo = "SUSTANCIA_ESCOPOLAMINA",
+            Etiqueta = "Sustancia suministrada (escopolamina)",
+            Orden = 12,
+            Habilitado = true,
+            CuentaComoDato = true,
+        });
+
+        // Opción "No recuerdo" de la cantidad de responsables (id fijo; no suma al ICR)
+        modelBuilder.Entity<CatalogoOpcion>().HasData(new CatalogoOpcion
+        {
+            Id = 1002,
+            Catalogo = "CantidadResponsables",
+            Codigo = "NO_RECUERDA",
+            Etiqueta = "No recuerdo",
+            Orden = 6,
+            Habilitado = true,
+            CuentaComoDato = false,
+        });
+
+        // Categorías que el ciudadano puede asignar a un lugar guardado (ids fijos)
+        modelBuilder.Entity<CatalogoOpcion>().HasData(
+            new CatalogoOpcion { Id = 1010, Catalogo = "CategoriaLugarGuardado", Codigo = "CASA", Etiqueta = "Casa", Orden = 1, Habilitado = true, CuentaComoDato = true },
+            new CatalogoOpcion { Id = 1011, Catalogo = "CategoriaLugarGuardado", Codigo = "TRABAJO", Etiqueta = "Trabajo", Orden = 2, Habilitado = true, CuentaComoDato = true },
+            new CatalogoOpcion { Id = 1012, Catalogo = "CategoriaLugarGuardado", Codigo = "UNIVERSIDAD", Etiqueta = "Universidad", Orden = 3, Habilitado = true, CuentaComoDato = true },
+            new CatalogoOpcion { Id = 1013, Catalogo = "CategoriaLugarGuardado", Codigo = "OTRO", Etiqueta = "Otro", Orden = 4, Habilitado = true, CuentaComoDato = true });
+
         // Municipios del Valle de Aburrá que puede elegir el ciudadano
         modelBuilder.Entity<TerritorioMunicipio>().HasData(
             new TerritorioMunicipio { Codigo = "MEDELLIN", Nombre = "Medellín" },
@@ -301,8 +437,8 @@ public class ContextoAplicacion : IdentityDbContext<CuentaUsuario, RolAplicacion
         modelBuilder.Entity<CriterioIcr>().HasData(
             new CriterioIcr { Codigo = "COMPLETITUD", Nombre = "Completitud", Peso = 25, Activo = true },
             new CriterioIcr { Codigo = "UBICACION", Nombre = "Precisión de la ubicación", Peso = 20, Activo = true },
-            new CriterioIcr { Codigo = "TIEMPO", Nombre = "Tiempo transcurrido", Peso = 30, Activo = true },
-            new CriterioIcr { Codigo = "DENUNCIA", Nombre = "Denuncia", Peso = 10, Activo = true },
+            new CriterioIcr { Codigo = "TIEMPO", Nombre = "Tiempo transcurrido", Peso = 25, Activo = true },
+            new CriterioIcr { Codigo = "DENUNCIA", Nombre = "Denuncia", Peso = 15, Activo = true },
             new CriterioIcr { Codigo = "RADICADO", Nombre = "Radicado", Peso = 10, Activo = true },
             new CriterioIcr { Codigo = "CONSISTENCIA", Nombre = "Consistencia y validez", Peso = 5, Activo = true }
         );

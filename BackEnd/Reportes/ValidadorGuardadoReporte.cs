@@ -9,7 +9,8 @@ namespace AppRobos.Backend.Reportes;
 // No exige campos obligatorios: eso se revisa al enviar.
 public class ValidadorGuardadoReporte
 {
-    private static readonly Regex Radicado = new(@"^[A-Za-z0-9\-/]{4,40}$", RegexOptions.Compiled);
+    // El número de radicado tiene 21 dígitos
+    private static readonly Regex Radicado = new(@"^\d{21}$", RegexOptions.Compiled);
     private static readonly Regex Cedula = new(@"^\d{6,10}$", RegexOptions.Compiled);
     private static readonly Regex Celular = new(@"^3\d{9}$", RegexOptions.Compiled);
     private static readonly Regex Correo = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled);
@@ -29,6 +30,14 @@ public class ValidadorGuardadoReporte
     public async Task<IReadOnlyList<string>> ValidarAsync(ReporteEntradaDto dto, CancellationToken ct)
     {
         var errores = new List<string>();
+
+        // No se guardan registros vacíos
+        if (EstaVacio(dto))
+        {
+            errores.Add("Escribe al menos un dato del reporte antes de guardarlo.");
+            return errores;
+        }
+
         var catalogos = await _opciones.CargarAsync(ct);
 
         ValidarOpciones(dto, catalogos, errores);
@@ -102,7 +111,7 @@ public class ValidadorGuardadoReporte
 
         foreach (var (campo, catalogo, codigo) in valores)
         {
-            if (codigo is not null && !catalogos.Existe(catalogo, codigo))
+            if (!string.IsNullOrEmpty(codigo) && !catalogos.Existe(catalogo, codigo))
             {
                 errores.Add($"El valor de {campo} no es válido.");
             }
@@ -164,7 +173,7 @@ public class ValidadorGuardadoReporte
 
         foreach (var (catalogo, codigo) in valores)
         {
-            if (codigo is not null && !catalogos.Existe(catalogo, codigo))
+            if (!string.IsNullOrEmpty(codigo) && !catalogos.Existe(catalogo, codigo))
             {
                 errores.Add($"Un valor de los bienes sustraídos no es válido ({catalogo}).");
             }
@@ -201,13 +210,38 @@ public class ValidadorGuardadoReporte
         }
     }
 
+    // True si el reporte no tiene ningún dato escrito.
+    private static bool EstaVacio(ReporteEntradaDto dto) =>
+        dto.FechaIncidente is null && dto.HoraIncidente is null && dto.PrecisionTemporal is null
+        && dto.FranjaHoraria is null && dto.CondicionClima is null && dto.IntensidadLluvia is null
+        && dto.VisibilidadEntorno is null && dto.IluminacionLugar is null && dto.SuperficieMojada is null
+        && dto.AfluenciaPersonas is null && dto.MunicipioCodigo is null && dto.BarrioId is null
+        && dto.TipoUbicacion is null && dto.Latitud is null && dto.Longitud is null && dto.TipoLugar is null
+        && dto.EntornoLugar is null && (dto.CaracteristicasSector is null || dto.CaracteristicasSector.Count == 0)
+        && dto.TipoIncidente is null && dto.CategoriaPrincipal is null && dto.ResultadoHecho is null
+        && dto.ContextoIncidente is null && dto.RelacionLugar is null && dto.ModalidadPercibida is null
+        && dto.ContactoFisico is null && dto.Amenazas is null && dto.UsoArma is null && dto.TipoArma is null
+        && (dto.Bienes is null || dto.Bienes.Count == 0) && dto.Responsables is null && dto.DatosPersonales is null;
+
     // Fecha, coordenadas, municipio y barrio deben ser coherentes entre sí.
     private async Task ValidarTerritorioAsync(ReporteEntradaDto dto, List<string> errores, CancellationToken ct)
     {
-        var hoyLocal = DateOnly.FromDateTime(_reloj.GetUtcNow().ToOffset(MapeadorReporte.DesfaseLocal).DateTime);
+        var ahoraLocal = _reloj.GetUtcNow().ToOffset(MapeadorReporte.DesfaseLocal);
+        var hoyLocal = DateOnly.FromDateTime(ahoraLocal.DateTime);
         if (dto.FechaIncidente is { } fecha && fecha > hoyLocal)
         {
             errores.Add("La fecha del incidente no puede ser posterior a hoy.");
+        }
+        // Solo se aceptan incidentes de los últimos 6 meses
+        if (dto.FechaIncidente is { } fechaSeis && fechaSeis < hoyLocal.AddMonths(-6))
+        {
+            errores.Add("La fecha del incidente no puede ser de hace más de 6 meses.");
+        }
+        // Si el incidente es hoy con hora exacta, la hora no puede ser posterior a la del teléfono
+        if (dto.PrecisionTemporal == "HORA_EXACTA" && dto.FechaIncidente == hoyLocal && dto.HoraIncidente is { } horaIncidente
+            && horaIncidente > TimeOnly.FromDateTime(ahoraLocal.DateTime))
+        {
+            errores.Add("La hora del incidente no puede ser posterior a la hora actual.");
         }
 
         var tieneCoordenadas = dto.Latitud is not null && dto.Longitud is not null;

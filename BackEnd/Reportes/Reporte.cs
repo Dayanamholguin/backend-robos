@@ -18,6 +18,9 @@ public class Reporte
     // Fecha en que el borrador se elimina si no se envía. NULL cuando el reporte se envía.
     public DateTimeOffset? FechaVencimientoBorrador { get; set; }
 
+    // Paso del formulario hasta donde llegó el ciudadano (1 a 8). Así el borrador se abre en ese paso.
+    public int? PasoBorrador { get; set; }
+
     // Fecha de envío, asignada por el servidor.
     public DateTimeOffset? FechaEnvio { get; set; }
 

@@ -1,4 +1,4 @@
-﻿using AppRobos.Backend.Dtos;
+using AppRobos.Backend.Dtos;
 using AppRobos.Backend.Territorio;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +29,15 @@ public class TerritorioController : ControllerBase
     /// <response code="200">Municipio y barrio del punto.</response>
     /// <response code="400">Latitud o longitud fuera de rango.</response>
     /// <response code="422">El punto está fuera del área metropolitana.</response>
+    [HttpGet("cobertura")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Cobertura(CancellationToken ct)
+    {
+        var geojson = await _territorio.CoberturaGeoJsonAsync(ct);
+        return geojson is null ? NotFound() : Content(geojson, "application/json");
+    }
+
     [HttpGet("ubicacion")]
     [ProducesResponseType(typeof(UbicacionTerritorialRespuestaDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

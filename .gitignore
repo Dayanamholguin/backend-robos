@@ -16,3 +16,6 @@ Info_project/
 # Archivos del sistema operativo
 Thumbs.db
 .DS_Store
+
+# Clave de cuenta de servicio de Firebase (Admin SDK): nunca se sube
+*firebase-adminsdk*.json

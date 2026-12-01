@@ -43,15 +43,23 @@ public static class ConstructorCamposCompletitud
         AgregarSecundario(campos, "ContactoFisico", esDato("SiNoNoSabe", reporte.ContactoFisico));
         AgregarSecundario(campos, "Amenazas", esDato("SiNoNoSabe", reporte.Amenazas));
         AgregarSecundario(campos, "IngresoInmueble", esDato("IngresoInmueble", reporte.IngresoInmueble));
-        AgregarSecundario(campos, "AccesosForzados", reporte.AccesosForzados.Any(a => esDato("AccesoForzado", a.Codigo)));
+        // Sin ingreso confirmado (No, No sabe o No aplica) esta pregunta no existe: no cuenta en el ICR
+        if (MapeadorReporte.IngresoConfirmado(reporte.IngresoInmueble))
+        {
+            AgregarSecundario(campos, "AccesosForzados", reporte.AccesosForzados.Any(a => esDato("AccesoForzado", a.Codigo)));
+        }
         AgregarSecundario(campos, "SeguimientoPrevio", esDato("SiNoNoSabe", reporte.SeguimientoPrevio));
         AgregarSecundario(campos, "DistraccionPrevia", esDato("SiNoNoSabe", reporte.DistraccionPrevia));
         AgregarSecundario(campos, "UsoVehiculo", esDato("SiNoNoSabe", reporte.UsoVehiculo));
         AgregarSecundario(campos, "MedioAproximacion", esDato("MedioAproximacion", reporte.MedioAproximacion));
         AgregarSecundario(campos, "MomentoIntervencion", esDato("MomentoIntervencion", reporte.MomentoIntervencion));
         AgregarSecundario(campos, "LesionesFisicas", esDato("LesionesFisicas", reporte.LesionesFisicas));
-        AgregarSecundario(campos, "GravedadPercibida", esDato("GravedadPercibida", reporte.GravedadPercibida));
-        AgregarSecundario(campos, "AtencionMedica", esDato("AtencionMedica", reporte.AtencionMedica));
+        // Solo existen si hubo lesiones (Sí); si no, no cuentan en el ICR
+        if (reporte.LesionesFisicas == "SI")
+        {
+            AgregarSecundario(campos, "GravedadPercibida", esDato("GravedadPercibida", reporte.GravedadPercibida));
+            AgregarSecundario(campos, "AtencionMedica", esDato("AtencionMedica", reporte.AtencionMedica));
+        }
         AgregarSecundario(campos, "OtrasPersonasAfectadas", esDato("SiNoNoSabe", reporte.OtrasPersonasAfectadas));
         AgregarSecundario(campos, "AfectacionMovilidad", esDato("AfectacionMovilidad", reporte.AfectacionMovilidad));
         AgregarSecundario(campos, "DanosMateriales", esDato("SiNoNoSabe", reporte.DanosMateriales));

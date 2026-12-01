@@ -1,3 +1,4 @@
+using AppRobos.Backend.Alertas;
 using AppRobos.Backend.Catalogos;
 using AppRobos.Backend.Datos;
 using AppRobos.Backend.Dtos;
@@ -20,19 +21,25 @@ public class ServicioReportes
     private readonly ServicioOpcionesFormulario _opciones;
     private readonly IDataProtector _cifradoCedula;
     private readonly TimeProvider _reloj;
+    private readonly ColaAlertas _colaAlertas;
+    private readonly AppRobos.Backend.Mapa.VersionMapaRobos _versionMapa;
 
     public ServicioReportes(
         ContextoAplicacion contexto,
         ValidadorGuardadoReporte validadorGuardado,
         ServicioOpcionesFormulario opciones,
         IDataProtectionProvider proveedorCifrado,
-        TimeProvider reloj)
+        TimeProvider reloj,
+        ColaAlertas colaAlertas,
+        AppRobos.Backend.Mapa.VersionMapaRobos versionMapa)
     {
+        _versionMapa = versionMapa;
         _contexto = contexto;
         _validadorGuardado = validadorGuardado;
         _opciones = opciones;
         _cifradoCedula = proveedorCifrado.CreateProtector("ReporteDatosPersonales.Cedula");
         _reloj = reloj;
+        _colaAlertas = colaAlertas;
     }
 
     // Crea un borrador con los datos recibidos. Los campos obligatorios se revisan al enviar.
@@ -93,6 +100,7 @@ public class ServicioReportes
         await using var transaccion = await _contexto.Database.BeginTransactionAsync(ct);
 
         // Se borran las filas hijas y se insertan las nuevas
+        // Los bienes anteriores se borran con SQL (la base borra sus datos de categoría en cascada)
         await _contexto.Set<ReporteBien>().Where(b => b.ReporteId == reporteId).ExecuteDeleteAsync(ct);
         await _contexto.Set<ReporteCaracteristicaSector>().Where(c => c.ReporteId == reporteId).ExecuteDeleteAsync(ct);
         await _contexto.Set<ReporteAccesoForzado>().Where(a => a.ReporteId == reporteId).ExecuteDeleteAsync(ct);
@@ -101,6 +109,12 @@ public class ServicioReportes
 
         MapeadorReporte.Aplicar(dto, reporte, Cifrar);
         reporte.FechaActualizacion = _reloj.GetUtcNow();
+
+        // Los bienes nuevos se insertan directamente, sin dejarlos en la lista del reporte.
+        // Así EF no intenta actualizar filas anteriores que ya se borraron.
+        var bienesNuevos = reporte.Bienes.ToList();
+        reporte.Bienes = new List<ReporteBien>();
+        _contexto.Set<ReporteBien>().AddRange(bienesNuevos);
         await _contexto.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
 
@@ -149,6 +163,28 @@ public class ServicioReportes
     }
 
     // Envía el borrador: revisa los campos obligatorios, calcula el ICR y deja el reporte inmutable.
+    // Revisa si el reporte se puede enviar, sin enviarlo. Devuelve null si no existe para esta cuenta.
+    public async Task<IReadOnlyList<string>?> RevisarEnvioAsync(Guid usuarioId, Guid reporteId, CancellationToken ct)
+    {
+        if (!await _contexto.Reportes.AnyAsync(r => r.Id == reporteId && r.UsuarioId == usuarioId, ct))
+        {
+            return null;
+        }
+
+        var reporte = await ObtenerCompletoAsync(reporteId, ct, seguimiento: true);
+        if (reporte is null)
+        {
+            return null;
+        }
+        if (reporte.EstadoReporte == EstadosReporte.Enviado)
+        {
+            return ["El reporte ya fue enviado."];
+        }
+
+        var cedulaRegistrada = !string.IsNullOrEmpty(reporte.DatosPersonales?.CedulaCifrada);
+        return ValidadorEnvioReporte.Validar(reporte, cedulaRegistrada);
+    }
+
     public async Task<ResultadoReporte> EnviarAsync(Guid usuarioId, Guid reporteId, CancellationToken ct)
     {
         // Solo el autor puede enviar su reporte; el superadmin, aunque lo vea, no puede hacerlo
@@ -190,6 +226,11 @@ public class ServicioReportes
 
         await _contexto.SaveChangesAsync(ct);
 
+        // Las alertas de lugares cercanos se generan en segundo plano, sin hacer esperar al ciudadano
+        _colaAlertas.Encolar(reporte.Id);
+        // El mapa de robos cambió: las consultas guardadas dejan de valer
+        _versionMapa.Incrementar();
+
         return ResultadoReporte.Exito(MapeadorRespuestaReporte.ADto(reporte));
     }
 
@@ -217,7 +258,12 @@ public class ServicioReportes
                 _ => FuenteUbicacion.Otra,
             },
             TiempoTranscurrido: tiempo,
-            TiempoEsHoraExacta: reporte.PrecisionTemporal == "HORA_EXACTA",
+            Precision: reporte.PrecisionTemporal switch
+            {
+                "HORA_EXACTA" => PrecisionTiempo.HoraExacta,
+                "FRANJA_APROXIMADA" => PrecisionTiempo.FranjaAproximada,
+                _ => PrecisionTiempo.MomentoDesconocido,
+            },
             Denuncia: reporte.InformoAutoridad switch
             {
                 "SI" => EstadoDenuncia.Si,

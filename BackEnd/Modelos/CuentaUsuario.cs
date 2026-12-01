@@ -31,6 +31,9 @@ public class CuentaUsuario : IdentityUser<Guid>
     // y solo se reactiva con un cambio directo en la base de datos.
     public bool CuentaDeshabilitada { get; set; }
 
+    // Preferencia de tema de la app. TRUE = modo oscuro. Se guarda por cuenta, así persiste al volver a ingresar.
+    public bool ModoOscuro { get; set; }
+
     // Momento de creación de la cuenta (UTC).
     public DateTimeOffset FechaCreacion { get; set; }
 
